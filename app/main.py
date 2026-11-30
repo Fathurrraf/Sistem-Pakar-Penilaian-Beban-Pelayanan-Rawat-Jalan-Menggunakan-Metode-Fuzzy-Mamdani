@@ -1,4 +1,3 @@
-
 import sys
 from pathlib import Path
 from html import escape
@@ -295,6 +294,193 @@ div[role="radiogroup"] label:hover {
     margin-top: 8px;
 }
 
+/* GLOBAL TEXT CONTRAST */
+
+.stApp,
+.stApp [data-testid="stAppViewContainer"],
+.stApp [data-testid="stVerticalBlock"] {
+    color: #1e293b !important;
+}
+
+.stMarkdown h1,
+.stMarkdown h2,
+.stMarkdown h3,
+.stMarkdown h4,
+.stMarkdown h5,
+.stMarkdown p,
+.stMarkdown li,
+.stMarkdown span {
+    opacity: 1 !important;
+}
+
+.stMarkdown h1,
+.stMarkdown h2,
+.stMarkdown h3,
+.stMarkdown h4,
+.stMarkdown h5 {
+    color: #172b4d !important;
+}
+
+.stMarkdown p,
+.stMarkdown li {
+    color: #334155 !important;
+}
+
+.header-label {
+    color: #2457a7 !important;
+}
+
+.header-title,
+.section-title {
+    color: #172b4d !important;
+}
+
+.header-description,
+.section-description {
+    color: #475569 !important;
+}
+
+/* Semua label widget */
+
+.stTextInput label,
+.stNumberInput label,
+.stSelectbox label,
+.stDateInput label,
+.stTextArea label,
+.stRadio > label,
+[data-testid="stWidgetLabel"],
+[data-testid="stWidgetLabel"] p,
+[data-testid="stWidgetLabel"] span {
+    color: #263b59 !important;
+    opacity: 1 !important;
+    -webkit-text-fill-color: #263b59 !important;
+    font-weight: 600 !important;
+}
+
+/* Teks bantuan dan caption */
+
+.stCaption,
+.stCaption p,
+[data-testid="stCaptionContainer"],
+[data-testid="stCaptionContainer"] p,
+[data-testid="stTooltipContent"] {
+    color: #52627a !important;
+    opacity: 1 !important;
+    -webkit-text-fill-color: #52627a !important;
+}
+
+/* Metric */
+
+div[data-testid="stMetric"],
+div[data-testid="stMetric"] label,
+div[data-testid="stMetricLabel"],
+div[data-testid="stMetricLabel"] *,
+div[data-testid="stMetricDelta"] {
+    opacity: 1 !important;
+}
+
+div[data-testid="stMetricLabel"],
+div[data-testid="stMetricLabel"] p,
+div[data-testid="stMetricLabel"] span {
+    color: #334155 !important;
+    -webkit-text-fill-color: #334155 !important;
+    font-weight: 600 !important;
+}
+
+div[data-testid="stMetricValue"],
+div[data-testid="stMetricValue"] *,
+div[data-testid="stMetricValue"] div {
+    color: #172b4d !important;
+    -webkit-text-fill-color: #172b4d !important;
+}
+
+/* Input dan nilai yang diketik */
+
+.stTextInput input,
+.stNumberInput input,
+.stDateInput input,
+.stTextArea textarea {
+    color: #172b4d !important;
+    -webkit-text-fill-color: #172b4d !important;
+    background-color: #ffffff !important;
+    opacity: 1 !important;
+}
+
+/* Tabel HTML custom */
+
+.custom-table,
+.custom-table th,
+.custom-table td {
+    opacity: 1 !important;
+}
+
+.custom-table th {
+    color: #1e3558 !important;
+    -webkit-text-fill-color: #1e3558 !important;
+}
+
+.custom-table td {
+    color: #263b59 !important;
+    -webkit-text-fill-color: #263b59 !important;
+}
+
+/* Tabel/dataframe bawaan Streamlit */
+
+[data-testid="stDataFrame"],
+[data-testid="stDataFrame"] *,
+[data-testid="stTable"],
+[data-testid="stTable"] * {
+    opacity: 1 !important;
+}
+
+/* Radio navigasi */
+
+div[role="radiogroup"] label {
+    opacity: 1 !important;
+}
+
+div[role="radiogroup"] label p {
+    color: #34445c !important;
+    opacity: 1 !important;
+}
+
+div[role="radiogroup"] label:has(input:checked) p {
+    color: #ffffff !important;
+}
+
+/* Sidebar */
+
+[data-testid="stSidebar"],
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] label,
+[data-testid="stSidebar"] span,
+[data-testid="stSidebar"] .stCaption {
+    color: #263b59 !important;
+    opacity: 1 !important;
+}
+
+/* Hasil penilaian dan footer */
+
+.result-label {
+    color: #475569 !important;
+}
+
+.result-number {
+    color: #2457a7 !important;
+}
+
+.result-category {
+    color: #172b4d !important;
+}
+
+.result-description {
+    color: #475569 !important;
+}
+
+.footer {
+    color: #52627a !important;
+}
+
 /* FOOTER */
 
 hr {
@@ -307,12 +493,129 @@ hr {
     font-size: 12px;
     padding-top: 20px;
 }
+
+/* ==========================================
+   PERBAIKAN KONTRAS FINAL
+   ========================================== */
+
+/* LABEL INPUT DASHBOARD */
+
+.stApp [data-testid="stWidgetLabel"],
+.stApp [data-testid="stWidgetLabel"] *,
+.stApp div[data-testid="stNumberInput"] label,
+.stApp div[data-testid="stNumberInput"] label * {
+    color: #172b4d !important;
+    -webkit-text-fill-color: #172b4d !important;
+    opacity: 1 !important;
+    font-weight: 700 !important;
+}
+
+.stApp div[data-testid="stNumberInput"] input {
+    color: #172b4d !important;
+    -webkit-text-fill-color: #172b4d !important;
+    background-color: #ffffff !important;
+    opacity: 1 !important;
+}
+
+.input-label {
+    color: #172b4d !important;
+    -webkit-text-fill-color: #172b4d !important;
+    font-size: 14px !important;
+    font-weight: 800 !important;
+    margin: 0 0 7px 0 !important;
+}
+
+/* KARTU METRIK RIWAYAT */
+
+.metric-card {
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 11px !important;
+    padding: 17px 19px !important;
+    min-height: 95px !important;
+}
+
+.metric-card-label {
+    color: #334155 !important;
+    -webkit-text-fill-color: #334155 !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+    margin-bottom: 8px !important;
+}
+
+.metric-card-value {
+    color: #172b4d !important;
+    -webkit-text-fill-color: #172b4d !important;
+    font-size: 29px !important;
+    font-weight: 800 !important;
+    line-height: 1.2 !important;
+    opacity: 1 !important;
+}
+
+/* TABEL RIWAYAT */
+
+.custom-table-wrapper {
+    background: #ffffff !important;
+    border: 1px solid #b8c6d8 !important;
+}
+
+.custom-table {
+    background: #ffffff !important;
+    color: #172b4d !important;
+}
+
+.custom-table thead th,
+.custom-table th {
+    background: #dce7f5 !important;
+    color: #172b4d !important;
+    -webkit-text-fill-color: #172b4d !important;
+    font-weight: 800 !important;
+    opacity: 1 !important;
+}
+
+.custom-table tbody td,
+.custom-table td {
+    background: #ffffff !important;
+    color: #263b59 !important;
+    -webkit-text-fill-color: #263b59 !important;
+    font-weight: 600 !important;
+    opacity: 1 !important;
+}
+
+.custom-table tbody tr:nth-child(even) td {
+    background: #f4f7fb !important;
+}
+
+.custom-table tbody tr:hover td {
+    background: #eaf1fa !important;
+}
+
+.stApp [data-testid="stMetricLabel"],
+.stApp [data-testid="stMetricLabel"] *,
+.stApp [data-testid="stMetricValue"],
+.stApp [data-testid="stMetricValue"] * {
+    opacity: 1 !important;
+}
+
+.stApp [data-testid="stMetricLabel"],
+.stApp [data-testid="stMetricLabel"] * {
+    color: #334155 !important;
+    -webkit-text-fill-color: #334155 !important;
+}
+
+.stApp [data-testid="stMetricValue"],
+.stApp [data-testid="stMetricValue"] * {
+    color: #172b4d !important;
+    -webkit-text-fill-color: #172b4d !important;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
 
 # =====================================================
-# 3. FUNGSI TABEL
+# 3. FUNGSI TABEL DAN METRIK
 # =====================================================
 
 def show_table(headers, rows):
@@ -335,6 +638,18 @@ def show_table(headers, rows):
         html += '</tr>'
 
     html += '</tbody></table></div>'
+
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def show_metric_card(label, value):
+
+    html = f"""
+    <div class="metric-card">
+        <div class="metric-card-label">{escape(str(label))}</div>
+        <div class="metric-card-value">{escape(str(value))}</div>
+    </div>
+    """
 
     st.markdown(html, unsafe_allow_html=True)
 
@@ -430,16 +745,27 @@ if halaman == "Dashboard":
 
         with col1:
 
+            st.markdown(
+                '<div class="input-label">Jumlah Pasien</div>',
+                unsafe_allow_html=True
+            )
+
             jumlah_pasien = st.number_input(
                 "Jumlah Pasien",
                 min_value=0,
                 max_value=200,
                 value=100,
                 step=1,
-                help="Total pasien rawat jalan yang dilayani seluruh unit dalam satu hari."
+                help="Total pasien rawat jalan yang dilayani seluruh unit dalam satu hari.",
+                label_visibility="collapsed"
             )
 
         with col2:
+
+            st.markdown(
+                '<div class="input-label">Kapasitas Pelayanan</div>',
+                unsafe_allow_html=True
+            )
 
             kapasitas = st.number_input(
                 "Kapasitas Pelayanan",
@@ -447,7 +773,8 @@ if halaman == "Dashboard":
                 max_value=200,
                 value=100,
                 step=1,
-                help="Jumlah maksimum pasien yang dapat dilayani seluruh unit rawat jalan dalam satu hari."
+                help="Jumlah maksimum pasien yang dapat dilayani seluruh unit rawat jalan dalam satu hari.",
+                label_visibility="collapsed"
             )
 
         st.caption(
@@ -508,18 +835,21 @@ if halaman == "Dashboard":
         col1, col2, col3 = st.columns(3)
 
         with col1:
+
             st.metric(
                 "Jumlah Pasien",
                 f"{hasil['jumlah_pasien']} pasien"
             )
 
         with col2:
+
             st.metric(
                 "Kapasitas Pelayanan",
                 f"{hasil['kapasitas_pelayanan']} pasien"
             )
 
         with col3:
+
             st.metric(
                 "Aturan Aktif",
                 f"{len(hasil['aturan_aktif'])} aturan"
@@ -738,12 +1068,14 @@ if halaman == "Dashboard":
             col1, col2 = st.columns(2)
 
             with col1:
+
                 st.metric(
                     "Nilai Akhir",
                     f"{hasil['nilai_akhir']:.2f}"
                 )
 
             with col2:
+
                 st.metric(
                     "Kategori Beban",
                     hasil["kategori"]
@@ -823,14 +1155,14 @@ elif halaman == "Riwayat Penilaian":
 
         with col1:
 
-            st.metric(
+            show_metric_card(
                 "Total Penilaian",
                 len(df)
             )
 
         with col2:
 
-            st.metric(
+            show_metric_card(
                 "Rata-rata Nilai",
                 f"{df['Nilai Beban'].mean():.2f}"
             )
