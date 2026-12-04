@@ -19,9 +19,10 @@ env/
 .DS_Store
 Thumbs.db
 
+# File lama yang tidak digunakan
+dataset_poli_kandungan_2025.csv
+
+# File backup dan generator
 app.py
 revisi_dataset.py
 generate_dataset.py
-
-
-dataset_poli_kandungan_2025.csv
