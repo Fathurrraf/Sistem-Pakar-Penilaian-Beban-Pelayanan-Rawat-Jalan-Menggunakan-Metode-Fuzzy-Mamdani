@@ -1,662 +1,751 @@
+
 import sys
 from pathlib import Path
-from html import escape
-
-ROOT_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT_DIR))
+from datetime import datetime, date
+import html
 
 import streamlit as st
 import pandas as pd
 import matplotlib.pyplot as plt
 
+# =========================================================
+# 1. KONFIGURASI
+# =========================================================
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT_DIR))
+
 from engine.inference_engine import calculate_burden
 
-
-# =====================================================
-# 1. KONFIGURASI
-# =====================================================
+DATASET_PATH = ROOT_DIR / "dataset_poli_kandungan_2025_revisi.csv"
 
 st.set_page_config(
-    page_title="Sistem Pakar Beban Rawat Jalan",
+    page_title="CarePoint - Penilaian Beban Pelayanan",
     page_icon="🏥",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="collapsed"
 )
 
-
-# =====================================================
+# =========================================================
 # 2. CSS
-# =====================================================
+# =========================================================
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
 
-:root {
-    --navy: #172b4d;
-    --blue: #2457a7;
-    --blue-dark: #194786;
-    --muted: #52627a;
-    --border: #dce4ee;
-    --page: #f4f7fb;
-}
-
-html, body, [class*="css"] {
-    font-family: 'Inter', sans-serif;
+html, body, [class*="css"], [data-testid="stAppViewContainer"] {
+    font-family: 'DM Sans', Arial, sans-serif !important;
 }
 
 .stApp {
-    background: var(--page);
-    color: var(--navy);
+    background: #F3F5F2;
+    color: #263D43;
 }
 
 .block-container {
     max-width: 1250px;
-    padding-top: 2rem;
+    padding-top: 1.5rem;
     padding-bottom: 3rem;
 }
 
-[data-testid="stHeader"] {
-    background: var(--page);
+header[data-testid="stHeader"] {
+    background: transparent;
 }
 
-/* SIDEBAR */
-
-[data-testid="stSidebar"] {
-    background: #ffffff;
-    border-right: 1px solid var(--border);
+#MainMenu, footer {
+    visibility: hidden;
 }
 
-[data-testid="stSidebar"] * {
-    color: #263b59;
+/* TULISAN UTAMA */
+h1, h2, h3, h4, h5, h6,
+[data-testid="stMarkdownContainer"] p,
+[data-testid="stMarkdownContainer"] li,
+[data-testid="stMarkdownContainer"] strong {
+    color: #193A43 !important;
 }
 
-/* HEADER */
-
-.header-label {
-    color: var(--blue);
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 1.5px;
-    text-transform: uppercase;
+[data-testid="stCaptionContainer"],
+[data-testid="stCaptionContainer"] p,
+small {
+    color: #52686C !important;
 }
 
-.header-title {
-    color: var(--navy);
-    font-size: 30px;
-    font-weight: 800;
-    margin-top: 7px;
-    margin-bottom: 5px;
-}
-
-.header-description {
-    color: var(--muted);
-    font-size: 14px;
-    margin-bottom: 25px;
-}
-
-.section-title {
-    color: var(--navy);
-    font-size: 19px;
-    font-weight: 700;
-    margin-bottom: 5px;
-}
-
-.section-description {
-    color: var(--muted);
-    font-size: 13px;
-    margin-bottom: 18px;
-}
-
-/* PANEL */
-
-[data-testid="stVerticalBlockBorderWrapper"] {
-    background: #ffffff !important;
-    border: 1px solid var(--border) !important;
-    border-radius: 12px !important;
+/* LABEL WIDGET */
+.stApp label,
+.stApp [data-testid="stWidgetLabel"],
+.stApp [data-testid="stWidgetLabel"] p,
+.stApp [data-testid="stRadio"] label,
+.stApp [data-testid="stCheckbox"] label {
+    color: #263D43 !important;
+    font-weight: 600 !important;
+    opacity: 1 !important;
 }
 
 /* INPUT */
-
-.stNumberInput input {
-    background: #ffffff !important;
-    color: #172b4d !important;
-    -webkit-text-fill-color: #172b4d !important;
-    border: 1px solid #cbd6e3 !important;
-    border-radius: 8px !important;
-}
-
-/* BUTTON */
-
-.stButton > button,
-.stDownloadButton > button {
-    border-radius: 8px;
-    font-weight: 600;
-    min-height: 43px;
-}
-
-.stButton > button[kind="primary"] {
-    background: var(--blue) !important;
-    color: #ffffff !important;
-    border: 1px solid var(--blue) !important;
-}
-
-.stButton > button[kind="primary"]:hover {
-    background: var(--blue-dark) !important;
-}
-
-.stButton > button:not([kind="primary"]),
-.stDownloadButton > button {
-    background: #ffffff !important;
-    color: var(--blue) !important;
-    border: 1px solid #cbd6e3 !important;
-}
-
-/* METRIC */
-
-div[data-testid="stMetric"] {
-    background: #ffffff !important;
-    border: 1px solid var(--border) !important;
-    padding: 17px;
-    border-radius: 11px;
-}
-
-div[data-testid="stMetricLabel"] {
-    color: var(--muted) !important;
-}
-
-div[data-testid="stMetricValue"] {
-    color: var(--navy) !important;
-}
-
-/* NAVIGASI HASIL - RADIO HORIZONTAL */
-
-div[role="radiogroup"] {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    background: #ffffff;
-    padding: 12px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    margin-bottom: 20px;
-}
-
-div[role="radiogroup"] label {
-    background: #f1f5fa;
-    border: 1px solid #dce4ee;
-    border-radius: 7px;
-    padding: 9px 16px;
-    margin: 0 !important;
-    color: #34445c !important;
-    font-weight: 600 !important;
-    opacity: 1 !important;
-}
-
-div[role="radiogroup"] label p {
-    color: #34445c !important;
-    opacity: 1 !important;
-}
-
-div[role="radiogroup"] label:has(input:checked) {
-    background: #2457a7 !important;
-    border-color: #2457a7 !important;
-}
-
-div[role="radiogroup"] label:has(input:checked) p {
-    color: #ffffff !important;
-    font-weight: 700 !important;
-}
-
-div[role="radiogroup"] label:hover {
-    border-color: #2457a7 !important;
-}
-
-/* TABEL */
-
-.custom-table-wrapper {
-    width: 100%;
-    overflow-x: auto;
-    background: #ffffff;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    margin-top: 10px;
-    margin-bottom: 18px;
-}
-
-.custom-table {
-    width: 100%;
-    border-collapse: collapse;
-    background: #ffffff;
-    color: #263b59;
-    font-size: 13px;
-}
-
-.custom-table th {
-    background: #edf3fa;
-    color: #263b59;
-    text-align: left;
-    padding: 13px 15px;
-    font-weight: 700;
-    border-bottom: 1px solid var(--border);
-    white-space: nowrap;
-}
-
-.custom-table td {
-    background: #ffffff;
-    color: #263b59;
-    padding: 13px 15px;
-    border-bottom: 1px solid #edf0f5;
-}
-
-.custom-table tr:last-child td {
-    border-bottom: none;
-}
-
-.custom-table tr:hover td {
-    background: #f7faff;
-}
-
-/* HASIL */
-
-.result-panel {
-    background: #ffffff;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 25px;
-    margin-top: 10px;
-}
-
-.result-label {
-    color: var(--muted);
-    font-size: 13px;
-    font-weight: 700;
-    letter-spacing: .4px;
-}
-
-.result-number {
-    color: var(--blue);
-    font-size: 46px;
-    font-weight: 800;
-    margin: 8px 0;
-    line-height: 1.2;
-}
-
-.result-category {
-    color: var(--navy);
-    font-size: 22px;
-    font-weight: 800;
-}
-
-.result-description {
-    color: var(--muted);
-    font-size: 13px;
-    margin-top: 8px;
-}
-
-/* GLOBAL TEXT CONTRAST */
-
-.stApp,
-.stApp [data-testid="stAppViewContainer"],
-.stApp [data-testid="stVerticalBlock"] {
-    color: #1e293b !important;
-}
-
-.stMarkdown h1,
-.stMarkdown h2,
-.stMarkdown h3,
-.stMarkdown h4,
-.stMarkdown h5,
-.stMarkdown p,
-.stMarkdown li,
-.stMarkdown span {
-    opacity: 1 !important;
-}
-
-.stMarkdown h1,
-.stMarkdown h2,
-.stMarkdown h3,
-.stMarkdown h4,
-.stMarkdown h5 {
-    color: #172b4d !important;
-}
-
-.stMarkdown p,
-.stMarkdown li {
-    color: #334155 !important;
-}
-
-.header-label {
-    color: #2457a7 !important;
-}
-
-.header-title,
-.section-title {
-    color: #172b4d !important;
-}
-
-.header-description,
-.section-description {
-    color: #475569 !important;
-}
-
-/* Semua label widget */
-
-.stTextInput label,
-.stNumberInput label,
-.stSelectbox label,
-.stDateInput label,
-.stTextArea label,
-.stRadio > label,
-[data-testid="stWidgetLabel"],
-[data-testid="stWidgetLabel"] p,
-[data-testid="stWidgetLabel"] span {
-    color: #263b59 !important;
-    opacity: 1 !important;
-    -webkit-text-fill-color: #263b59 !important;
-    font-weight: 600 !important;
-}
-
-/* Teks bantuan dan caption */
-
-.stCaption,
-.stCaption p,
-[data-testid="stCaptionContainer"],
-[data-testid="stCaptionContainer"] p,
-[data-testid="stTooltipContent"] {
-    color: #52627a !important;
-    opacity: 1 !important;
-    -webkit-text-fill-color: #52627a !important;
-}
-
-/* Metric */
-
-div[data-testid="stMetric"],
-div[data-testid="stMetric"] label,
-div[data-testid="stMetricLabel"],
-div[data-testid="stMetricLabel"] *,
-div[data-testid="stMetricDelta"] {
-    opacity: 1 !important;
-}
-
-div[data-testid="stMetricLabel"],
-div[data-testid="stMetricLabel"] p,
-div[data-testid="stMetricLabel"] span {
-    color: #334155 !important;
-    -webkit-text-fill-color: #334155 !important;
-    font-weight: 600 !important;
-}
-
-div[data-testid="stMetricValue"],
-div[data-testid="stMetricValue"] *,
-div[data-testid="stMetricValue"] div {
-    color: #172b4d !important;
-    -webkit-text-fill-color: #172b4d !important;
-}
-
-/* Input dan nilai yang diketik */
-
 .stTextInput input,
 .stNumberInput input,
 .stDateInput input,
+.stTimeInput input,
 .stTextArea textarea {
-    color: #172b4d !important;
-    -webkit-text-fill-color: #172b4d !important;
-    background-color: #ffffff !important;
+    background: #FFFFFF !important;
+    color: #193A43 !important;
+    -webkit-text-fill-color: #193A43 !important;
+    border: 1px solid #AEBFB7 !important;
+    border-radius: 9px !important;
+    font-weight: 600 !important;
     opacity: 1 !important;
 }
 
-/* Tabel HTML custom */
-
-.custom-table,
-.custom-table th,
-.custom-table td {
+.stTextInput input::placeholder,
+.stNumberInput input::placeholder,
+.stTextArea textarea::placeholder {
+    color: #687B7D !important;
+    -webkit-text-fill-color: #687B7D !important;
     opacity: 1 !important;
 }
 
-.custom-table th {
-    color: #1e3558 !important;
-    -webkit-text-fill-color: #1e3558 !important;
+/* DROPDOWN */
+div[data-baseweb="select"] > div {
+    background: #FFFFFF !important;
+    border-color: #AEBFB7 !important;
+    border-radius: 9px !important;
 }
 
-.custom-table td {
-    color: #263b59 !important;
-    -webkit-text-fill-color: #263b59 !important;
+div[data-baseweb="select"] span,
+div[data-baseweb="select"] div,
+div[data-baseweb="select"] input {
+    color: #193A43 !important;
+    -webkit-text-fill-color: #193A43 !important;
+    opacity: 1 !important;
 }
 
-/* Tabel/dataframe bawaan Streamlit */
+ul[data-testid="stSelectboxVirtualDropdown"] *,
+[role="listbox"] *,
+[role="option"] {
+    color: #193A43 !important;
+    background-color: #FFFFFF !important;
+}
 
+/* RADIO DAN CHECKBOX */
+.stRadio div[role="radiogroup"] label,
+.stRadio div[role="radiogroup"] label p,
+.stCheckbox label,
+.stCheckbox label p {
+    color: #263D43 !important;
+    opacity: 1 !important;
+}
+
+/* NAVIGASI */
+.st-key-main_navigation [role="radiogroup"] {
+    gap: 10px;
+}
+
+.st-key-main_navigation [role="radiogroup"] label {
+    background: #FFFFFF;
+    border: 1px solid #D3DED8;
+    border-radius: 9px;
+    padding: 8px 15px;
+    color: #263D43 !important;
+}
+
+/* BRAND DAN JUDUL */
+.brand-title {
+    font-size: 25px;
+    font-weight: 800;
+    color: #193A43;
+    letter-spacing: -0.7px;
+}
+
+.brand-subtitle {
+    color: #52686C;
+    font-size: 12px;
+    margin-top: -3px;
+}
+
+.page-title {
+    font-size: 29px;
+    font-weight: 800;
+    color: #193A43;
+    margin-bottom: 3px;
+}
+
+.page-subtitle {
+    color: #52686C;
+    font-size: 14px;
+    margin-bottom: 20px;
+}
+
+.section-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #193A43;
+    margin-bottom: 10px;
+}
+
+/* KARTU METRIK */
+.metric-card {
+    background: #FFFFFF;
+    border: 1px solid #D3DED8;
+    border-radius: 15px;
+    padding: 19px;
+    min-height: 115px;
+}
+
+.metric-label {
+    color: #52686C;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.metric-value {
+    color: #193A43;
+    font-size: 29px;
+    font-weight: 800;
+    margin-top: 8px;
+}
+
+.metric-caption {
+    color: #52686C;
+    font-size: 12px;
+    margin-top: 2px;
+}
+
+/* HASIL DAN REKOMENDASI */
+.result-card {
+    background: #FFFFFF;
+    border: 1px solid #D3DED8;
+    border-radius: 18px;
+    padding: 24px;
+}
+
+.result-score {
+    font-size: 42px;
+    font-weight: 800;
+    color: #193A43;
+    line-height: 1.2;
+}
+
+.result-label {
+    color: #52686C;
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.result-description {
+    color: #354F54;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.recommendation-card {
+    background: #EAF2ED;
+    border: 1px solid #C7DCCF;
+    border-radius: 14px;
+    padding: 17px;
+}
+
+.recommendation-title {
+    font-weight: 700;
+    color: #245B47;
+    margin-bottom: 5px;
+}
+
+.recommendation-text {
+    color: #294F40;
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.info-card {
+    background: #FFFFFF;
+    border: 1px solid #D3DED8;
+    border-radius: 14px;
+    padding: 19px;
+    margin-bottom: 12px;
+}
+
+.small-muted {
+    color: #52686C;
+    font-size: 13px;
+}
+
+/* METRIC STREAMLIT */
+div[data-testid="stMetric"] {
+    background: #FFFFFF;
+    border: 1px solid #D3DED8;
+    padding: 15px;
+    border-radius: 13px;
+}
+
+div[data-testid="stMetricLabel"],
+div[data-testid="stMetricLabel"] *,
+div[data-testid="stMetricValue"],
+div[data-testid="stMetricValue"] *,
+div[data-testid="stMetricDelta"],
+div[data-testid="stMetricDelta"] * {
+    color: #193A43 !important;
+    opacity: 1 !important;
+}
+
+/* TABEL */
 [data-testid="stDataFrame"],
 [data-testid="stDataFrame"] *,
 [data-testid="stTable"],
 [data-testid="stTable"] * {
+    color: #193A43 !important;
+}
+
+[data-testid="stDataFrame"] [role="columnheader"] {
+    color: #193A43 !important;
+    font-weight: 700 !important;
+}
+
+/* TOMBOL */
+.stButton > button {
+    background: #193A43;
+    color: #FFFFFF !important;
+    border: none;
+    border-radius: 9px;
+    padding: 10px 20px;
+    font-weight: 700;
+    min-height: 43px;
+}
+
+.stButton > button *,
+.stDownloadButton > button * {
+    color: inherit !important;
+}
+
+.stButton > button:hover {
+    background: #285560;
+    color: #FFFFFF !important;
+    border: none;
+}
+
+.stDownloadButton > button {
+    background: #E6EFEB;
+    color: #193A43 !important;
+    border: 1px solid #CBDDD2;
+    border-radius: 9px;
+    font-weight: 700;
+}
+
+.stDownloadButton > button:hover {
+    background: #D8E8DF;
+    color: #193A43 !important;
+}
+
+/* TAB DAN EXPANDER */
+.stTabs [data-baseweb="tab-list"] {
+    gap: 8px;
+    border-bottom: 1px solid #DCE5DF;
+}
+
+.stTabs [data-baseweb="tab"],
+.stTabs [data-baseweb="tab"] * {
+    color: #405A5F !important;
+    font-weight: 600;
+}
+
+.stTabs [aria-selected="true"],
+.stTabs [aria-selected="true"] * {
+    color: #193A43 !important;
+}
+
+[data-testid="stExpander"] summary,
+[data-testid="stExpander"] summary p,
+[data-testid="stExpander"] details p {
+    color: #193A43 !important;
+}
+
+/* NOTIFIKASI */
+[data-testid="stAlert"] {
+    background-color: #E7F1EB !important;
+    border: 1px solid #C6DCCF !important;
+    border-radius: 10px !important;
+}
+
+[data-testid="stAlert"] p,
+[data-testid="stAlert"] div,
+[data-testid="stAlert"] span {
+    color: #193A43 !important;
+    -webkit-text-fill-color: #193A43 !important;
     opacity: 1 !important;
 }
 
-/* Radio navigasi */
-
-div[role="radiogroup"] label {
-    opacity: 1 !important;
+[data-testid="stAlert"] svg {
+    fill: #26734D !important;
+    color: #26734D !important;
 }
 
-div[role="radiogroup"] label p {
-    color: #34445c !important;
-    opacity: 1 !important;
-}
-
-div[role="radiogroup"] label:has(input:checked) p {
-    color: #ffffff !important;
-}
-
-/* Sidebar */
-
-[data-testid="stSidebar"],
-[data-testid="stSidebar"] p,
-[data-testid="stSidebar"] label,
-[data-testid="stSidebar"] span,
-[data-testid="stSidebar"] .stCaption {
-    color: #263b59 !important;
-    opacity: 1 !important;
-}
-
-/* Hasil penilaian dan footer */
-
-.result-label {
-    color: #475569 !important;
-}
-
-.result-number {
-    color: #2457a7 !important;
-}
-
-.result-category {
-    color: #172b4d !important;
-}
-
-.result-description {
-    color: #475569 !important;
-}
-
-.footer {
-    color: #52627a !important;
-}
-
-/* FOOTER */
-
+/* PEMBATAS */
 hr {
-    border-color: var(--border);
+    border-color: #D3DED8;
 }
-
-.footer {
-    text-align: center;
-    color: #66758a;
-    font-size: 12px;
-    padding-top: 20px;
-}
-
-/* ==========================================
-   PERBAIKAN KONTRAS FINAL
-   ========================================== */
-
-/* LABEL INPUT DASHBOARD */
-
-.stApp [data-testid="stWidgetLabel"],
-.stApp [data-testid="stWidgetLabel"] *,
-.stApp div[data-testid="stNumberInput"] label,
-.stApp div[data-testid="stNumberInput"] label * {
-    color: #172b4d !important;
-    -webkit-text-fill-color: #172b4d !important;
-    opacity: 1 !important;
-    font-weight: 700 !important;
-}
-
-.stApp div[data-testid="stNumberInput"] input {
-    color: #172b4d !important;
-    -webkit-text-fill-color: #172b4d !important;
-    background-color: #ffffff !important;
-    opacity: 1 !important;
-}
-
-.input-label {
-    color: #172b4d !important;
-    -webkit-text-fill-color: #172b4d !important;
-    font-size: 14px !important;
-    font-weight: 800 !important;
-    margin: 0 0 7px 0 !important;
-}
-
-/* KARTU METRIK RIWAYAT */
-
-.metric-card {
-    background: #ffffff !important;
-    border: 1px solid #cbd5e1 !important;
-    border-radius: 11px !important;
-    padding: 17px 19px !important;
-    min-height: 95px !important;
-}
-
-.metric-card-label {
-    color: #334155 !important;
-    -webkit-text-fill-color: #334155 !important;
-    font-size: 14px !important;
-    font-weight: 700 !important;
-    opacity: 1 !important;
-    margin-bottom: 8px !important;
-}
-
-.metric-card-value {
-    color: #172b4d !important;
-    -webkit-text-fill-color: #172b4d !important;
-    font-size: 29px !important;
-    font-weight: 800 !important;
-    line-height: 1.2 !important;
-    opacity: 1 !important;
-}
-
-/* TABEL RIWAYAT */
-
-.custom-table-wrapper {
-    background: #ffffff !important;
-    border: 1px solid #b8c6d8 !important;
-}
-
-.custom-table {
-    background: #ffffff !important;
-    color: #172b4d !important;
-}
-
-.custom-table thead th,
-.custom-table th {
-    background: #dce7f5 !important;
-    color: #172b4d !important;
-    -webkit-text-fill-color: #172b4d !important;
-    font-weight: 800 !important;
-    opacity: 1 !important;
-}
-
-.custom-table tbody td,
-.custom-table td {
-    background: #ffffff !important;
-    color: #263b59 !important;
-    -webkit-text-fill-color: #263b59 !important;
-    font-weight: 600 !important;
-    opacity: 1 !important;
-}
-
-.custom-table tbody tr:nth-child(even) td {
-    background: #f4f7fb !important;
-}
-
-.custom-table tbody tr:hover td {
-    background: #eaf1fa !important;
-}
-
-.stApp [data-testid="stMetricLabel"],
-.stApp [data-testid="stMetricLabel"] *,
-.stApp [data-testid="stMetricValue"],
-.stApp [data-testid="stMetricValue"] * {
-    opacity: 1 !important;
-}
-
-.stApp [data-testid="stMetricLabel"],
-.stApp [data-testid="stMetricLabel"] * {
-    color: #334155 !important;
-    -webkit-text-fill-color: #334155 !important;
-}
-
-.stApp [data-testid="stMetricValue"],
-.stApp [data-testid="stMetricValue"] * {
-    color: #172b4d !important;
-    -webkit-text-fill-color: #172b4d !important;
-}
-
 </style>
 """, unsafe_allow_html=True)
 
 
-# =====================================================
-# 3. FUNGSI TABEL DAN METRIK
-# =====================================================
+# =========================================================
+# 3. FUNGSI BANTUAN
+# =========================================================
 
-def show_table(headers, rows):
+def load_dataset():
+    if not DATASET_PATH.exists():
+        return pd.DataFrame()
 
-    html = '<div class="custom-table-wrapper">'
-    html += '<table class="custom-table">'
-    html += '<thead><tr>'
+    try:
+        df = pd.read_csv(DATASET_PATH)
 
-    for header in headers:
-        html += f'<th>{escape(str(header))}</th>'
+        kolom_wajib = [
+            "tanggal",
+            "nama_poli",
+            "jumlah_pasien",
+            "kapasitas_estimasi"
+        ]
 
-    html += '</tr></thead><tbody>'
+        for kolom in kolom_wajib:
+            if kolom not in df.columns:
+                return pd.DataFrame()
 
-    for row in rows:
-        html += '<tr>'
+        df["tanggal"] = pd.to_datetime(
+            df["tanggal"],
+            errors="coerce"
+        )
 
-        for value in row:
-            html += f'<td>{escape(str(value))}</td>'
+        df["jumlah_pasien"] = pd.to_numeric(
+            df["jumlah_pasien"],
+            errors="coerce"
+        )
 
-        html += '</tr>'
+        df["kapasitas_estimasi"] = pd.to_numeric(
+            df["kapasitas_estimasi"],
+            errors="coerce"
+        )
 
-    html += '</tbody></table></div>'
+        df = df.dropna(subset=kolom_wajib)
 
-    st.markdown(html, unsafe_allow_html=True)
+        return df
 
-
-def show_metric_card(label, value):
-
-    html = f"""
-    <div class="metric-card">
-        <div class="metric-card-label">{escape(str(label))}</div>
-        <div class="metric-card-value">{escape(str(value))}</div>
-    </div>
-    """
-
-    st.markdown(html, unsafe_allow_html=True)
+    except Exception as e:
+        st.error(f"Gagal membaca dataset: {e}")
+        return pd.DataFrame()
 
 
-# =====================================================
+def get_penjelasan(kategori):
+    penjelasan = {
+        "Ringan": (
+            "Beban pelayanan berada pada kategori ringan. "
+            "Kapasitas pelayanan diperkirakan masih dapat "
+            "menangani jumlah pasien."
+        ),
+        "Sedang": (
+            "Beban pelayanan berada pada kategori sedang. "
+            "Pelayanan perlu dipantau agar antrean dan waktu "
+            "tunggu pasien tetap terkendali."
+        ),
+        "Tinggi": (
+            "Beban pelayanan berada pada kategori tinggi. "
+            "Jumlah pasien menunjukkan tekanan yang lebih besar "
+            "terhadap kapasitas pelayanan."
+        )
+    }
+
+    return penjelasan.get(kategori, "Kategori belum tersedia.")
+
+
+def get_rekomendasi(kategori):
+    rekomendasi = {
+        "Ringan": (
+            "Pertahankan pengaturan pelayanan yang berjalan. "
+            "Kapasitas yang tersedia dapat dimanfaatkan untuk "
+            "menjaga kelancaran pemeriksaan pasien."
+        ),
+        "Sedang": (
+            "Pantau jumlah pasien dan waktu tunggu secara berkala. "
+            "Pengaturan antrean dan jadwal pemeriksaan perlu "
+            "diperhatikan agar pelayanan tetap berjalan baik."
+        ),
+        "Tinggi": (
+            "Perlu dilakukan evaluasi kapasitas pelayanan. "
+            "Pertimbangkan pengaturan ulang jadwal, antrean, "
+            "atau dukungan petugas sesuai kondisi pelayanan."
+        )
+    }
+
+    return rekomendasi.get(kategori, "Rekomendasi belum tersedia.")
+
+
+def get_warna_kategori(kategori):
+    warna = {
+        "Ringan": {
+            "background": "#E4F2E9",
+            "text": "#26734D"
+        },
+        "Sedang": {
+            "background": "#FFF1D8",
+            "text": "#98651B"
+        },
+        "Tinggi": {
+            "background": "#FBE5E3",
+            "text": "#B43F36"
+        }
+    }
+
+    return warna.get(
+        kategori,
+        {"background": "#E8ECEA", "text": "#52666A"}
+    )
+
+
+def tampilkan_badge(kategori):
+    warna = get_warna_kategori(kategori)
+
+    st.markdown(
+        f"""
+        <span style="
+            background:{warna['background']};
+            color:{warna['text']};
+            padding:7px 15px;
+            border-radius:20px;
+            font-size:13px;
+            font-weight:800;">
+            {html.escape(str(kategori))}
+        </span>
+        """,
+        unsafe_allow_html=True
+    )
+
+
+def hitung_pemakaian(jumlah_pasien, kapasitas):
+    if kapasitas <= 0:
+        return 0
+
+    return (jumlah_pasien / kapasitas) * 100
+
+
+def show_metric_card(label, value, caption=""):
+    st.markdown(
+        f"""
+        <div class="metric-card">
+            <div class="metric-label">{html.escape(str(label))}</div>
+            <div class="metric-value">{html.escape(str(value))}</div>
+            <div class="metric-caption">{html.escape(str(caption))}</div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+
+def tampilkan_header():
+    col1, col2 = st.columns([3, 1])
+
+    with col1:
+        st.markdown(
+            """
+            <div class="brand-title">CarePoint</div>
+            <div class="brand-subtitle">
+                Sistem Pendukung Keputusan Beban Pelayanan Rawat Jalan
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+    with col2:
+        st.markdown(
+            """
+            <div style="text-align:right; padding-top:8px;">
+                <span style="
+                    background:#E4F2E9;
+                    color:#26734D;
+                    padding:8px 13px;
+                    border-radius:20px;
+                    font-size:12px;
+                    font-weight:700;">
+                    ● Sistem Siap Digunakan
+                </span>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+    st.divider()
+
+
+def tampilkan_hasil(hasil, jumlah_pasien, kapasitas):
+    skor = float(hasil["nilai_akhir"])
+    kategori = hasil["kategori"]
+
+    warna = get_warna_kategori(kategori)
+
+    pemakaian = hitung_pemakaian(
+        jumlah_pasien,
+        kapasitas
+    )
+
+    st.markdown(
+        f"""
+        <div class="result-card">
+            <div class="result-label">Hasil Analisis Beban Pelayanan</div>
+            <div style="
+                display:flex;
+                align-items:center;
+                justify-content:space-between;
+                gap:12px;
+                flex-wrap:wrap;
+                margin-top:12px;">
+                <div class="result-score">{skor:.2f}</div>
+                <span style="
+                    background:{warna['background']};
+                    color:{warna['text']};
+                    padding:8px 17px;
+                    border-radius:20px;
+                    font-weight:800;
+                    font-size:14px;">
+                    {html.escape(str(kategori))}
+                </span>
+            </div>
+            <div class="small-muted" style="margin-top:5px;">
+                Skor Fuzzy Mamdani · Skala 0–100
+            </div>
+            <hr style="margin-top:18px; margin-bottom:15px;">
+            <div class="result-description">
+                {html.escape(get_penjelasan(kategori))}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.write("")
+
+    st.markdown(
+        f"""
+        <div class="recommendation-card">
+            <div class="recommendation-title">
+                Rekomendasi Pelayanan
+            </div>
+            <div class="recommendation-text">
+                {html.escape(get_rekomendasi(kategori))}
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+
+    st.write("")
+
+    st.markdown("#### Pemakaian Kapasitas")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.metric(
+            "Jumlah Pasien",
+            f"{jumlah_pasien} pasien"
+        )
+
+    with col2:
+        st.metric(
+            "Kapasitas Estimasi",
+            f"{kapasitas} pasien"
+        )
+
+    st.metric(
+        "Persentase Pemakaian Kapasitas",
+        f"{pemakaian:.1f}%"
+    )
+
+    if pemakaian > 100:
+        st.markdown(
+            """
+            <div style="
+                background:#FBE5E3;
+                border:1px solid #E9BDB8;
+                border-radius:10px;
+                padding:13px 16px;
+                color:#8F302A;
+                font-weight:600;">
+                Jumlah pasien melebihi kapasitas pelayanan yang diestimasi.
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+    elif pemakaian == 100:
+        st.markdown(
+            """
+            <div style="
+                background:#FFF1D8;
+                border:1px solid #EAD4A9;
+                border-radius:10px;
+                padding:13px 16px;
+                color:#805817;
+                font-weight:600;">
+                Jumlah pasien sama dengan kapasitas pelayanan yang diestimasi.
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+    else:
+        st.markdown(
+            """
+            <div style="
+                background:#E7F1EB;
+                border:1px solid #C6DCCF;
+                border-radius:10px;
+                padding:13px 16px;
+                color:#245B47;
+                font-weight:600;">
+                Jumlah pasien masih berada di bawah kapasitas pelayanan yang diestimasi.
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+
+def buat_grafik_perbandingan(jumlah_pasien, kapasitas):
+    fig, ax = plt.subplots(figsize=(7, 3.2))
+
+    nama = ["Jumlah Pasien", "Kapasitas"]
+    nilai = [jumlah_pasien, kapasitas]
+
+    bars = ax.bar(
+        nama,
+        nilai,
+        width=0.48,
+        color=["#4B8C78", "#193A43"]
+    )
+
+    ax.set_ylabel("Jumlah Pasien")
+    ax.set_title("Perbandingan Jumlah Pasien dan Kapasitas")
+    ax.spines["top"].set_visible(False)
+    ax.spines["right"].set_visible(False)
+    ax.grid(axis="y", alpha=0.2)
+
+    for bar in bars:
+        tinggi = bar.get_height()
+        ax.text(
+            bar.get_x() + bar.get_width() / 2,
+            tinggi,
+            f"{int(tinggi)}",
+            ha="center",
+            va="bottom",
+            fontweight="bold"
+        )
+
+    st.pyplot(fig)
+    plt.close(fig)
+
+
+# =========================================================
 # 4. SESSION STATE
-# =====================================================
+# =========================================================
 
 if "history" not in st.session_state:
     st.session_state.history = []
@@ -664,643 +753,810 @@ if "history" not in st.session_state:
 if "last_result" not in st.session_state:
     st.session_state.last_result = None
 
-
-# =====================================================
-# 5. HEADER HALAMAN
-# =====================================================
-
-def show_header(label, title, description):
-
-    st.markdown(
-        f"""
-        <div class="header-label">{label}</div>
-        <div class="header-title">{title}</div>
-        <div class="header-description">{description}</div>
-        """,
-        unsafe_allow_html=True
-    )
+if "last_input" not in st.session_state:
+    st.session_state.last_input = None
 
 
-# =====================================================
-# 6. SIDEBAR
-# =====================================================
+# =========================================================
+# 5. HEADER DAN NAVIGASI
+# =========================================================
 
-with st.sidebar:
+tampilkan_header()
 
-    st.markdown("## 🏥 Sistem Pakar")
-    st.caption("Penilaian Beban Pelayanan Rawat Jalan")
+halaman = st.radio(
+    "Navigasi",
+    [
+        "Dashboard",
+        "Riwayat Penilaian",
+        "Informasi Sistem"
+    ],
+    horizontal=True,
+    label_visibility="collapsed",
+    key="main_navigation"
+)
 
-    st.divider()
-
-    halaman = st.radio(
-        "MENU UTAMA",
-        [
-            "Dashboard",
-            "Riwayat Penilaian",
-            "Informasi Sistem"
-        ],
-        key="menu_utama"
-    )
-
-    st.divider()
-
-    st.markdown("**Metode Inferensi**")
-    st.caption("Fuzzy Mamdani")
-    st.caption("Operator AND : MIN")
-    st.caption("Implikasi : MIN")
-    st.caption("Agregasi : MAX")
-    st.caption("Defuzzifikasi : Centroid")
-
-    st.divider()
-
-    st.caption("Prototipe akademik")
-    st.caption("Versi 1.0")
+st.write("")
 
 
-# =====================================================
-# 7. DASHBOARD
-# =====================================================
+# =========================================================
+# 6. HALAMAN DASHBOARD
+# =========================================================
 
 if halaman == "Dashboard":
 
-    show_header(
-        "SISTEM PAKAR / DASHBOARD",
-        "Penilaian Beban Pelayanan",
-        "Analisis tingkat beban pelayanan rawat jalan berdasarkan jumlah pasien dan kapasitas pelayanan harian."
-    )
-
     st.markdown(
-        '<div class="section-title">Input Data Pelayanan</div>',
+        '<div class="page-title">Dashboard Penilaian</div>',
         unsafe_allow_html=True
     )
 
     st.markdown(
-        '<div class="section-description">Masukkan data pelayanan untuk memulai proses penilaian.</div>',
+        '<div class="page-subtitle">'
+        'Lakukan penilaian beban pelayanan Poli Kandungan '
+        'berdasarkan jumlah pasien dan kapasitas pelayanan.'
+        '</div>',
         unsafe_allow_html=True
     )
 
-    with st.container(border=True):
+    df = load_dataset()
 
-        col1, col2 = st.columns(2)
+    st.markdown("### Sumber Data")
 
-        with col1:
+    sumber = st.radio(
+        "Pilih sumber data",
+        ["Dataset", "Input Manual"],
+        horizontal=True,
+        label_visibility="collapsed"
+    )
 
+    jumlah_pasien = None
+    kapasitas = None
+    tanggal_penilaian = date.today()
+
+    # DATASET
+    if sumber == "Dataset":
+
+        if df.empty:
             st.markdown(
-                '<div class="input-label">Jumlah Pasien</div>',
+                """
+                <div style="
+                    background:#FFF1D8;
+                    border:1px solid #EAD4A9;
+                    border-radius:10px;
+                    padding:13px 16px;
+                    color:#805817;
+                    font-weight:600;">
+                    Dataset tidak ditemukan atau format kolomnya tidak sesuai.
+                    Pastikan file dataset berada di folder utama project.
+                </div>
+                """,
                 unsafe_allow_html=True
             )
 
-            jumlah_pasien = st.number_input(
-                "Jumlah Pasien",
-                min_value=0,
-                max_value=200,
-                value=100,
-                step=1,
-                help="Total pasien rawat jalan yang dilayani seluruh unit dalam satu hari.",
-                label_visibility="collapsed"
+        else:
+            daftar_tanggal = sorted(
+                df["tanggal"].dt.date.unique()
             )
 
-        with col2:
-
-            st.markdown(
-                '<div class="input-label">Kapasitas Pelayanan</div>',
-                unsafe_allow_html=True
+            tanggal_penilaian = st.date_input(
+                "Pilih Tanggal Data",
+                value=daftar_tanggal[0],
+                min_value=min(daftar_tanggal),
+                max_value=max(daftar_tanggal)
             )
 
-            kapasitas = st.number_input(
-                "Kapasitas Pelayanan",
-                min_value=1,
-                max_value=200,
-                value=100,
-                step=1,
-                help="Jumlah maksimum pasien yang dapat dilayani seluruh unit rawat jalan dalam satu hari.",
-                label_visibility="collapsed"
+            data_tanggal = df[
+                df["tanggal"].dt.date == tanggal_penilaian
+            ]
+
+            if data_tanggal.empty:
+                st.markdown(
+                    """
+                    <div style="
+                        background:#FFF1D8;
+                        border:1px solid #EAD4A9;
+                        border-radius:10px;
+                        padding:13px 16px;
+                        color:#805817;
+                        font-weight:600;">
+                        Tidak ada data untuk tanggal yang dipilih.
+                    </div>
+                    """,
+                    unsafe_allow_html=True
+                )
+
+            else:
+                daftar_poli = sorted(
+                    data_tanggal["nama_poli"].astype(str).unique()
+                )
+
+                poli = st.selectbox(
+                    "Pilih Poli",
+                    daftar_poli
+                )
+
+                data_poli = data_tanggal[
+                    data_tanggal["nama_poli"].astype(str) == poli
+                ]
+
+                if not data_poli.empty:
+                    baris = data_poli.iloc[0]
+
+                    jumlah_pasien = int(
+                        baris["jumlah_pasien"]
+                    )
+
+                    kapasitas = int(
+                        baris["kapasitas_estimasi"]
+                    )
+
+                    col1, col2 = st.columns(2)
+
+                    with col1:
+                        show_metric_card(
+                            "Jumlah Pasien",
+                            jumlah_pasien,
+                            "Pasien pada tanggal terpilih"
+                        )
+
+                    with col2:
+                        show_metric_card(
+                            "Kapasitas Pelayanan",
+                            kapasitas,
+                            "Estimasi pasien per hari"
+                        )
+
+                    st.caption(
+                        "Catatan: data jumlah pasien harian pada dataset "
+                        "merupakan data simulasi."
+                    )
+
+    # INPUT MANUAL
+    else:
+
+        st.markdown("### Masukkan Data Pelayanan")
+
+        with st.container(border=True):
+
+            tanggal_penilaian = st.date_input(
+                "Tanggal Penilaian",
+                value=date.today()
             )
 
-        st.caption(
-            "Rentang input masing-masing variabel adalah 0–200 pasien per hari."
-        )
+            col1, col2 = st.columns(2)
 
-        proses = st.button(
+            with col1:
+                jumlah_pasien = st.number_input(
+                    "Jumlah Pasien",
+                    min_value=0,
+                    max_value=200,
+                    value=70,
+                    step=1
+                )
+
+            with col2:
+                kapasitas = st.number_input(
+                    "Kapasitas Pelayanan",
+                    min_value=1,
+                    max_value=200,
+                    value=50,
+                    step=1
+                )
+
+    st.write("")
+
+    # VALIDASI DAN PROSES
+    if jumlah_pasien is not None and kapasitas is not None:
+
+        if st.button(
             "Proses Penilaian",
-            type="primary",
             use_container_width=True
-        )
+        ):
 
-    # PROSES FUZZY
+            if jumlah_pasien < 0:
+                st.markdown(
+                    """
+                    <div style="background:#FBE5E3;color:#8F302A;
+                    border:1px solid #E9BDB8;border-radius:10px;
+                    padding:13px 16px;font-weight:600;">
+                    Jumlah pasien tidak boleh kurang dari nol.
+                    </div>
+                    """,
+                    unsafe_allow_html=True
+                )
 
-    if proses:
+            elif jumlah_pasien > 200:
+                st.markdown(
+                    """
+                    <div style="background:#FBE5E3;color:#8F302A;
+                    border:1px solid #E9BDB8;border-radius:10px;
+                    padding:13px 16px;font-weight:600;">
+                    Jumlah pasien tidak boleh lebih dari 200.
+                    </div>
+                    """,
+                    unsafe_allow_html=True
+                )
 
-        try:
+            elif kapasitas <= 0:
+                st.markdown(
+                    """
+                    <div style="background:#FBE5E3;color:#8F302A;
+                    border:1px solid #E9BDB8;border-radius:10px;
+                    padding:13px 16px;font-weight:600;">
+                    Kapasitas pelayanan harus lebih dari nol.
+                    </div>
+                    """,
+                    unsafe_allow_html=True
+                )
 
-            hasil = calculate_burden(
-                int(jumlah_pasien),
-                int(kapasitas)
-            )
+            elif kapasitas > 200:
+                st.markdown(
+                    """
+                    <div style="background:#FBE5E3;color:#8F302A;
+                    border:1px solid #E9BDB8;border-radius:10px;
+                    padding:13px 16px;font-weight:600;">
+                    Kapasitas pelayanan tidak boleh lebih dari 200.
+                    </div>
+                    """,
+                    unsafe_allow_html=True
+                )
 
-            st.session_state.last_result = hasil
+            else:
+                try:
+                    hasil = calculate_burden(
+                        int(jumlah_pasien),
+                        int(kapasitas)
+                    )
 
-            st.session_state.history.append({
-                "Jumlah Pasien": int(jumlah_pasien),
-                "Kapasitas Pelayanan": int(kapasitas),
-                "Nilai Beban": round(
-                    hasil["nilai_akhir"], 2
-                ),
-                "Kategori": hasil["kategori"]
-            })
+                    st.session_state.last_result = hasil
 
-        except ValueError as error:
+                    st.session_state.last_input = {
+                        "tanggal": str(tanggal_penilaian),
+                        "sumber": sumber,
+                        "jumlah_pasien": int(jumlah_pasien),
+                        "kapasitas": int(kapasitas)
+                    }
 
-            st.error(str(error))
-            st.session_state.last_result = None
+                    catatan = {
+                        "Waktu Penilaian": datetime.now().strftime(
+                            "%d-%m-%Y %H:%M:%S"
+                        ),
+                        "Tanggal Data": str(tanggal_penilaian),
+                        "Sumber Data": sumber,
+                        "Jumlah Pasien": int(jumlah_pasien),
+                        "Kapasitas Pelayanan": int(kapasitas),
+                        "Pemakaian Kapasitas (%)": round(
+                            hitung_pemakaian(
+                                int(jumlah_pasien),
+                                int(kapasitas)
+                            ),
+                            2
+                        ),
+                        "Nilai Beban": round(
+                            float(hasil["nilai_akhir"]),
+                            2
+                        ),
+                        "Kategori": hasil["kategori"]
+                    }
 
-    hasil = st.session_state.last_result
+                    st.session_state.history.append(catatan)
+
+                    st.markdown(
+                        """
+                        <div style="
+                            background:#E7F1EB;
+                            border:1px solid #C6DCCF;
+                            border-radius:10px;
+                            padding:13px 16px;
+                            color:#245B47;
+                            font-weight:600;">
+                            Penilaian berhasil dilakukan.
+                        </div>
+                        """,
+                        unsafe_allow_html=True
+                    )
+
+                except ValueError as e:
+                    st.markdown(
+                        f"""
+                        <div style="
+                            background:#FBE5E3;
+                            border:1px solid #E9BDB8;
+                            border-radius:10px;
+                            padding:13px 16px;
+                            color:#8F302A;
+                            font-weight:600;">
+                            Input tidak valid: {html.escape(str(e))}
+                        </div>
+                        """,
+                        unsafe_allow_html=True
+                    )
+
+                except Exception as e:
+                    st.markdown(
+                        f"""
+                        <div style="
+                            background:#FBE5E3;
+                            border:1px solid #E9BDB8;
+                            border-radius:10px;
+                            padding:13px 16px;
+                            color:#8F302A;
+                            font-weight:600;">
+                            Terjadi kesalahan saat proses penilaian:
+                            {html.escape(str(e))}
+                        </div>
+                        """,
+                        unsafe_allow_html=True
+                    )
 
     # HASIL PENILAIAN
+    if st.session_state.last_result is not None:
 
-    if hasil is not None:
+        hasil = st.session_state.last_result
+        data_input = st.session_state.last_input
 
-        st.write("")
+        st.divider()
 
-        st.markdown(
-            '<div class="section-title">Hasil Penilaian</div>',
-            unsafe_allow_html=True
-        )
+        st.markdown("### Hasil Penilaian Terakhir")
 
-        st.markdown(
-            '<div class="section-description">Ringkasan hasil pengolahan menggunakan metode Fuzzy Mamdani.</div>',
-            unsafe_allow_html=True
-        )
-
-        col1, col2, col3 = st.columns(3)
+        col1, col2 = st.columns([1, 1])
 
         with col1:
-
-            st.metric(
-                "Jumlah Pasien",
-                f"{hasil['jumlah_pasien']} pasien"
+            tampilkan_hasil(
+                hasil,
+                data_input["jumlah_pasien"],
+                data_input["kapasitas"]
             )
 
         with col2:
+            st.markdown("#### Grafik Perbandingan")
 
-            st.metric(
-                "Kapasitas Pelayanan",
-                f"{hasil['kapasitas_pelayanan']} pasien"
+            buat_grafik_perbandingan(
+                data_input["jumlah_pasien"],
+                data_input["kapasitas"]
             )
 
-        with col3:
+            st.markdown("#### Informasi Penilaian")
 
-            st.metric(
-                "Aturan Aktif",
-                f"{len(hasil['aturan_aktif'])} aturan"
+            st.write(
+                f"**Tanggal Data:** {data_input['tanggal']}"
             )
 
-        deskripsi = {
-            "Ringan": "Beban pelayanan berada pada kategori ringan.",
-            "Sedang": "Beban pelayanan berada pada kategori sedang.",
-            "Tinggi": "Beban pelayanan berada pada kategori tinggi."
-        }
+            st.write(
+                f"**Sumber Data:** {data_input['sumber']}"
+            )
+
+            st.write(
+                f"**Waktu Proses:** "
+                f"{datetime.now().strftime('%H:%M:%S')}"
+            )
+
+        # DETAIL PERHITUNGAN
+        with st.expander("Lihat Detail Perhitungan Fuzzy Mamdani"):
+
+            st.markdown("#### Fuzzifikasi")
+
+            fuzzifikasi = hasil.get("fuzzifikasi", {})
+
+            if isinstance(fuzzifikasi, dict):
+                st.json(fuzzifikasi)
+            else:
+                st.write(fuzzifikasi)
+
+            st.markdown("#### Aturan Fuzzy yang Aktif")
+
+            aturan_aktif = hasil.get("aturan_aktif", [])
+
+            if aturan_aktif:
+                st.write(aturan_aktif)
+            else:
+                st.info(
+                    "Tidak ada informasi aturan aktif yang tersedia."
+                )
+
+            st.markdown("#### Nilai Agregasi")
+
+            agregasi = hasil.get("agregasi")
+
+            if agregasi is not None:
+                st.write(agregasi)
+            else:
+                st.info(
+                    "Informasi agregasi tidak tersedia."
+                )
+
+
+# =========================================================
+# 7. HALAMAN RIWAYAT PENILAIAN
+# =========================================================
+
+elif halaman == "Riwayat Penilaian":
+
+    st.markdown(
+        '<div class="page-title">Riwayat Penilaian</div>',
+        unsafe_allow_html=True
+    )
+
+    st.markdown(
+        '<div class="page-subtitle">'
+        'Daftar hasil penilaian beban pelayanan yang telah dilakukan.'
+        '</div>',
+        unsafe_allow_html=True
+    )
+
+    if len(st.session_state.history) == 0:
 
         st.markdown(
-            f"""
-            <div class="result-panel">
-                <div class="result-label">
-                    NILAI TINGKAT BEBAN PELAYANAN
-                </div>
-                <div class="result-number">
-                    {hasil['nilai_akhir']:.2f}
-                </div>
-                <div class="result-category">
-                    {escape(hasil['kategori'])}
-                </div>
-                <div class="result-description">
-                    {deskripsi[hasil['kategori']]}
-                </div>
+            """
+            <div style="
+                background:#EAF0ED;
+                border:1px solid #D3DED8;
+                border-radius:10px;
+                padding:13px 16px;
+                color:#354F54;
+                font-weight:600;">
+                Belum ada riwayat penilaian. Silakan lakukan
+                penilaian terlebih dahulu.
             </div>
             """,
             unsafe_allow_html=True
         )
 
-        st.write("")
+    else:
 
-        # NAVIGASI PENGGANTI ST.TABS
-
-        tampilan = st.radio(
-            "Pilih tampilan hasil",
-            [
-                "Visualisasi",
-                "Proses Perhitungan",
-                "Aturan Aktif"
-            ],
-            horizontal=True,
-            label_visibility="collapsed",
-            key="navigasi_hasil"
-        )
-
-        # =================================================
-        # TAMPILAN 1: VISUALISASI
-        # =================================================
-
-        if tampilan == "Visualisasi":
-
-            st.markdown("### Grafik Hasil Agregasi Fuzzy")
-
-            st.caption(
-                "Grafik menunjukkan hasil penggabungan fungsi keanggotaan output."
-            )
-
-            fig, ax = plt.subplots(
-                figsize=(10, 3.8),
-                facecolor="white"
-            )
-
-            ax.set_facecolor("white")
-
-            ax.plot(
-                hasil["universe"],
-                hasil["agregasi"],
-                linewidth=2.8,
-                label="Hasil Agregasi"
-            )
-
-            ax.fill_between(
-                hasil["universe"],
-                hasil["agregasi"],
-                alpha=0.12
-            )
-
-            ax.axvline(
-                hasil["nilai_akhir"],
-                linestyle="--",
-                linewidth=1.8,
-                label=f"Centroid {hasil['nilai_akhir']:.2f}"
-            )
-
-            ax.set_xlim(0, 100)
-            ax.set_ylim(0, 1.05)
-
-            ax.set_xlabel(
-                "Tingkat Beban Pelayanan",
-                color="#34445c"
-            )
-
-            ax.set_ylabel(
-                "Derajat Keanggotaan",
-                color="#34445c"
-            )
-
-            ax.set_xticks(range(0, 101, 10))
-
-            ax.grid(
-                axis="y",
-                linestyle="--",
-                linewidth=0.7,
-                alpha=0.25
-            )
-
-            ax.tick_params(
-                axis="both",
-                colors="#52627a"
-            )
-
-            ax.spines["top"].set_visible(False)
-            ax.spines["right"].set_visible(False)
-
-            ax.spines["left"].set_color("#dce4ee")
-            ax.spines["bottom"].set_color("#dce4ee")
-
-            ax.legend(frameon=False)
-
-            fig.tight_layout()
-
-            st.pyplot(
-                fig,
-                use_container_width=True
-            )
-
-            plt.close(fig)
-
-        # =================================================
-        # TAMPILAN 2: PROSES PERHITUNGAN
-        # =================================================
-
-        elif tampilan == "Proses Perhitungan":
-
-            st.markdown("### 1. Fuzzifikasi")
-
-            st.write(
-                "Fuzzifikasi mengubah nilai input menjadi derajat keanggotaan."
-            )
-
-            col1, col2 = st.columns(2)
-
-            with col1:
-
-                st.markdown("**Jumlah Pasien**")
-
-                fuzz_pasien = hasil["fuzzifikasi"]["jumlah_pasien"]
-
-                rows_pasien = [
-                    [kategori, f"{nilai:.4f}"]
-                    for kategori, nilai in fuzz_pasien.items()
-                ]
-
-                show_table(
-                    ["Kategori", "Derajat Keanggotaan"],
-                    rows_pasien
-                )
-
-            with col2:
-
-                st.markdown("**Kapasitas Pelayanan**")
-
-                fuzz_kapasitas = hasil["fuzzifikasi"]["kapasitas_pelayanan"]
-
-                rows_kapasitas = [
-                    [kategori, f"{nilai:.4f}"]
-                    for kategori, nilai in fuzz_kapasitas.items()
-                ]
-
-                show_table(
-                    ["Kategori", "Derajat Keanggotaan"],
-                    rows_kapasitas
-                )
-
-            st.markdown("### 2. Evaluasi Aturan")
-
-            st.write(
-                "Operator AND menggunakan MIN untuk menentukan nilai aktivasi setiap aturan."
-            )
-
-            if hasil["aturan_aktif"]:
-
-                rows_rules = []
-
-                for rule in hasil["aturan_aktif"]:
-
-                    rows_rules.append([
-                        rule["id"],
-                        rule["hasil"],
-                        f"{rule['alpha']:.4f}"
-                    ])
-
-                show_table(
-                    [
-                        "Aturan",
-                        "Kesimpulan THEN",
-                        "Nilai Aktivasi"
-                    ],
-                    rows_rules
-                )
-
-            else:
-
-                st.warning(
-                    "Tidak ditemukan aturan yang aktif."
-                )
-
-            st.markdown("### 3. Defuzzifikasi")
-
-            st.write(
-                "Metode Centroid digunakan untuk memperoleh nilai akhir dari hasil agregasi."
-            )
-
-            col1, col2 = st.columns(2)
-
-            with col1:
-
-                st.metric(
-                    "Nilai Akhir",
-                    f"{hasil['nilai_akhir']:.2f}"
-                )
-
-            with col2:
-
-                st.metric(
-                    "Kategori Beban",
-                    hasil["kategori"]
-                )
-
-        # =================================================
-        # TAMPILAN 3: ATURAN AKTIF
-        # =================================================
-
-        elif tampilan == "Aturan Aktif":
-
-            st.markdown("### Aturan Fuzzy yang Aktif")
-
-            st.caption(
-                "Berikut aturan IF-THEN yang memenuhi kondisi berdasarkan input."
-            )
-
-            if hasil["aturan_aktif"]:
-
-                st.info(
-                    f"Terdapat {len(hasil['aturan_aktif'])} aturan fuzzy yang aktif."
-                )
-
-                for rule in hasil["aturan_aktif"]:
-
-                    with st.container(border=True):
-
-                        col1, col2 = st.columns([3, 1])
-
-                        with col1:
-
-                            st.markdown(
-                                f"**{rule['id']}**"
-                            )
-
-                            st.write(
-                                rule["deskripsi"]
-                            )
-
-                            st.markdown(
-                                f"**Kesimpulan (THEN):** {rule['hasil']}"
-                            )
-
-                        with col2:
-
-                            st.metric(
-                                "Nilai Aktivasi",
-                                f"{rule['alpha']:.4f}"
-                            )
-
-            else:
-
-                st.warning(
-                    "Tidak ditemukan aturan yang aktif."
-                )
-
-
-# =====================================================
-# 8. RIWAYAT PENILAIAN
-# =====================================================
-
-elif halaman == "Riwayat Penilaian":
-
-    show_header(
-        "SISTEM PAKAR / RIWAYAT",
-        "Riwayat Penilaian",
-        "Daftar hasil penilaian yang dilakukan selama sesi aplikasi berlangsung."
-    )
-
-    if st.session_state.history:
-
-        df = pd.DataFrame(
+        df_history = pd.DataFrame(
             st.session_state.history
         )
 
-        col1, col2 = st.columns(2)
+        # STATISTIK
+        total_penilaian = len(df_history)
+
+        rata_rata = df_history["Nilai Beban"].mean()
+
+        jumlah_ringan = (
+            df_history["Kategori"] == "Ringan"
+        ).sum()
+
+        jumlah_sedang = (
+            df_history["Kategori"] == "Sedang"
+        ).sum()
+
+        jumlah_tinggi = (
+            df_history["Kategori"] == "Tinggi"
+        ).sum()
+
+        st.markdown("### Ringkasan Penilaian")
+
+        col1, col2, col3, col4, col5 = st.columns(5)
 
         with col1:
-
             show_metric_card(
                 "Total Penilaian",
-                len(df)
+                total_penilaian,
+                "Seluruh penilaian"
             )
 
         with col2:
-
             show_metric_card(
-                "Rata-rata Nilai",
-                f"{df['Nilai Beban'].mean():.2f}"
+                "Rata-rata Skor",
+                f"{rata_rata:.2f}",
+                "Skor Fuzzy"
             )
 
-        rows_history = []
+        with col3:
+            show_metric_card(
+                "Ringan",
+                jumlah_ringan,
+                "Jumlah penilaian"
+            )
 
-        for _, row in df.iterrows():
+        with col4:
+            show_metric_card(
+                "Sedang",
+                jumlah_sedang,
+                "Jumlah penilaian"
+            )
 
-            rows_history.append([
-                int(row["Jumlah Pasien"]),
-                int(row["Kapasitas Pelayanan"]),
-                f"{row['Nilai Beban']:.2f}",
-                row["Kategori"]
-            ])
+        with col5:
+            show_metric_card(
+                "Tinggi",
+                jumlah_tinggi,
+                "Jumlah penilaian"
+            )
 
-        show_table(
-            [
-                "Jumlah Pasien",
-                "Kapasitas Pelayanan",
-                "Nilai Beban",
-                "Kategori"
-            ],
-            rows_history
+        st.write("")
+        st.divider()
+
+        # TABEL RIWAYAT
+        st.markdown("### Daftar Riwayat")
+
+        st.dataframe(
+            df_history,
+            use_container_width=True,
+            hide_index=True
         )
 
-        csv = df.to_csv(
-            index=False
-        ).encode("utf-8")
+        # DETAIL RIWAYAT
+        st.markdown("### Detail Penilaian")
 
-        col1, col2 = st.columns(2)
+        pilihan_riwayat = list(
+            range(len(df_history) - 1, -1, -1)
+        )
+
+        pilihan = st.selectbox(
+            "Pilih riwayat yang ingin dilihat",
+            pilihan_riwayat,
+            format_func=lambda i: (
+                f"{df_history.iloc[i]['Waktu Penilaian']} - "
+                f"{df_history.iloc[i]['Kategori']} "
+                f"({df_history.iloc[i]['Nilai Beban']})"
+            )
+        )
+
+        detail = df_history.iloc[pilihan]
+
+        col1, col2, col3 = st.columns(3)
 
         with col1:
-
-            st.download_button(
-                "Unduh Riwayat CSV",
-                data=csv,
-                file_name="riwayat_penilaian.csv",
-                mime="text/csv",
-                use_container_width=True
+            show_metric_card(
+                "Jumlah Pasien",
+                int(detail["Jumlah Pasien"]),
+                "Pasien"
             )
 
         with col2:
+            show_metric_card(
+                "Kapasitas",
+                int(detail["Kapasitas Pelayanan"]),
+                "Estimasi pasien"
+            )
 
-            if st.button(
-                "Hapus Riwayat",
-                use_container_width=True
-            ):
+        with col3:
+            show_metric_card(
+                "Skor Fuzzy",
+                f"{detail['Nilai Beban']:.2f}",
+                str(detail["Kategori"])
+            )
 
-                st.session_state.history = []
-                st.rerun()
+        st.write("")
 
-    else:
+        tampilkan_badge(detail["Kategori"])
 
-        st.info(
-            "Belum terdapat data riwayat penilaian."
+        st.markdown("#### Rekomendasi")
+
+        st.write(
+            get_rekomendasi(detail["Kategori"])
         )
 
+        st.write(
+            f"**Tanggal Data:** {detail['Tanggal Data']}"
+        )
 
-# =====================================================
-# 9. INFORMASI SISTEM
-# =====================================================
+        st.write(
+            f"**Waktu Penilaian:** {detail['Waktu Penilaian']}"
+        )
+
+        st.write(
+            f"**Sumber Data:** {detail['Sumber Data']}"
+        )
+
+        st.write(
+            f"**Pemakaian Kapasitas:** "
+            f"{detail['Pemakaian Kapasitas (%)']:.2f}%"
+        )
+
+        # GRAFIK DISTRIBUSI KATEGORI DIHAPUS.
+        # Ringkasan jumlah Ringan, Sedang, dan Tinggi
+        # sudah tersedia pada bagian Ringkasan Penilaian.
+
+        st.divider()
+
+        # DOWNLOAD CSV
+        st.markdown("### Ekspor Riwayat")
+
+        csv = df_history.to_csv(
+            index=False
+        ).encode("utf-8-sig")
+
+        st.download_button(
+            "Download Riwayat CSV",
+            data=csv,
+            file_name="riwayat_penilaian.csv",
+            mime="text/csv",
+            use_container_width=True
+        )
+
+        # HAPUS RIWAYAT
+        if st.button(
+            "Hapus Seluruh Riwayat",
+            use_container_width=True
+        ):
+
+            st.session_state.history = []
+
+            st.session_state.last_result = None
+
+            st.session_state.last_input = None
+
+            st.rerun()
+
+
+# =========================================================
+# 8. HALAMAN INFORMASI SISTEM
+# =========================================================
 
 elif halaman == "Informasi Sistem":
 
-    show_header(
-        "SISTEM PAKAR / INFORMASI",
-        "Informasi Sistem",
-        "Penjelasan mengenai tujuan, variabel, dan metode yang digunakan."
+    st.markdown(
+        '<div class="page-title">Informasi Sistem</div>',
+        unsafe_allow_html=True
     )
 
-    with st.container(border=True):
+    st.markdown(
+        '<div class="page-subtitle">'
+        'Informasi mengenai tujuan, variabel, dan metode '
+        'yang digunakan dalam aplikasi CarePoint.'
+        '</div>',
+        unsafe_allow_html=True
+    )
 
-        st.markdown("### Tentang Aplikasi")
-
-        st.write("""
-        Sistem Pakar Penilaian Beban Pelayanan Rawat Jalan merupakan
-        prototipe akademik yang digunakan untuk menilai tingkat beban
-        pelayanan berdasarkan jumlah pasien dan kapasitas pelayanan
-        dalam satu hari.
-
-        Sistem menggunakan metode Fuzzy Mamdani untuk mengolah data
-        input menjadi nilai dan kategori beban pelayanan.
-        """)
-
-    st.write("")
+    st.markdown(
+        """
+        <div class="info-card">
+            <h3>CarePoint</h3>
+            <p>
+                CarePoint merupakan sistem pendukung keputusan
+                untuk membantu melakukan penilaian beban pelayanan
+                rawat jalan pada Poli Kandungan.
+            </p>
+            <p>
+                Sistem menggunakan metode Fuzzy Mamdani dengan
+                mempertimbangkan jumlah pasien dan kapasitas pelayanan.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
     st.markdown("### Variabel Sistem")
 
     col1, col2 = st.columns(2)
 
     with col1:
-
-        with st.container(border=True):
-
-            st.markdown("**Variabel Input**")
-            st.write("- Jumlah pasien")
-            st.write("- Kapasitas pelayanan")
+        st.markdown(
+            """
+            <div class="info-card">
+                <h4>1. Jumlah Pasien</h4>
+                <p>
+                    Menunjukkan jumlah pasien yang mendapatkan
+                    pelayanan pada hari tertentu.
+                </p>
+                <p><b>Himpunan fuzzy:</b></p>
+                <ul>
+                    <li>Rendah</li>
+                    <li>Sedang</li>
+                    <li>Tinggi</li>
+                </ul>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
     with col2:
+        st.markdown(
+            """
+            <div class="info-card">
+                <h4>2. Kapasitas Pelayanan</h4>
+                <p>
+                    Menunjukkan estimasi jumlah pasien yang dapat
+                    dilayani dalam satu hari.
+                </p>
+                <p><b>Himpunan fuzzy:</b></p>
+                <ul>
+                    <li>Rendah</li>
+                    <li>Sedang</li>
+                    <li>Tinggi</li>
+                </ul>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
-        with st.container(border=True):
+    st.markdown("### Variabel Output")
 
-            st.markdown("**Variabel Output**")
-            st.write("- Ringan")
-            st.write("- Sedang")
-            st.write("- Tinggi")
+    st.markdown(
+        """
+        <div class="info-card">
+            <h4>Penilaian Beban Pelayanan</h4>
+            <p>
+                Hasil perhitungan sistem berupa skor pada rentang
+                0 sampai 100 dan dikelompokkan menjadi tiga kategori:
+            </p>
+            <ul>
+                <li><b>Ringan:</b> beban pelayanan ringan.</li>
+                <li><b>Sedang:</b> beban pelayanan sedang.</li>
+                <li><b>Tinggi:</b> beban pelayanan tinggi.</li>
+            </ul>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
 
-    st.write("")
+    st.markdown("### Tahapan Metode Fuzzy Mamdani")
 
-    with st.container(border=True):
+    tahapan = [
+        (
+            "1. Fuzzifikasi",
+            "Mengubah nilai jumlah pasien dan kapasitas pelayanan "
+            "menjadi derajat keanggotaan fuzzy."
+        ),
+        (
+            "2. Pembentukan Aturan",
+            "Menggunakan 9 aturan fuzzy untuk menentukan hubungan "
+            "antara kondisi jumlah pasien dan kapasitas pelayanan."
+        ),
+        (
+            "3. Inferensi",
+            "Menggunakan operator MIN untuk menentukan kekuatan "
+            "aturan yang aktif."
+        ),
+        (
+            "4. Komposisi Aturan",
+            "Menggabungkan hasil aturan menggunakan operator MAX."
+        ),
+        (
+            "5. Defuzzifikasi",
+            "Mengubah hasil fuzzy menjadi nilai tegas menggunakan "
+            "metode Centroid."
+        )
+    ]
 
-        st.markdown("### Tahapan Fuzzy Mamdani")
+    for judul, deskripsi in tahapan:
 
-        st.markdown("""
-        1. **Fuzzifikasi:** mengubah input menjadi derajat keanggotaan.
-        2. **Evaluasi aturan:** menentukan nilai aktivasi menggunakan MIN.
-        3. **Implikasi:** memotong fungsi output menggunakan MIN.
-        4. **Agregasi:** menggabungkan hasil aturan menggunakan MAX.
-        5. **Defuzzifikasi:** menghitung nilai akhir menggunakan Centroid.
-        """)
+        st.markdown(
+            f"""
+            <div class="info-card">
+                <h4>{html.escape(judul)}</h4>
+                <p>{html.escape(deskripsi)}</p>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
 
-    st.warning(
-        "Aplikasi ini merupakan prototipe akademik untuk edukasi dan "
-        "simulasi. Hasilnya bukan pengganti penilaian tenaga profesional "
-        "dan belum divalidasi untuk keputusan operasional rumah sakit."
+    st.markdown("### Informasi Dataset")
+
+    st.markdown(
+        """
+        <div class="info-card">
+            <p>
+                Dataset digunakan sebagai sumber data simulasi
+                jumlah pasien dan kapasitas pelayanan harian.
+            </p>
+            <p>
+                Data harian merupakan hasil pembagian simulasi
+                berdasarkan total kunjungan bulanan, bukan catatan
+                kunjungan harian aktual dari satu rumah sakit.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True
     )
 
 
-# =====================================================
-# 10. FOOTER
-# =====================================================
+# =========================================================
+# 9. FOOTER
+# =========================================================
+
+st.divider()
 
 st.markdown(
     """
-    <div class="footer">
-        Sistem Pakar Penilaian Beban Pelayanan Rawat Jalan
-        <br>
-        Metode Fuzzy Mamdani
+    <div style="
+        text-align:center;
+        color:#718184;
+        font-size:12px;
+        padding:8px;">
+        CarePoint · Sistem Pendukung Keputusan Penilaian
+        Beban Pelayanan Rawat Jalan
     </div>
     """,
     unsafe_allow_html=True
